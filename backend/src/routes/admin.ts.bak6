@@ -1,0 +1,101 @@
+import { randomBytes } from 'crypto';
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../prisma';
+
+const router = Router();
+const status = z.enum(['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED', 'REFUNDED']);
+const fields = z.object({
+  price: z.number().int().positive(),
+  stock: z.number().int().min(0),
+  status: z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']),
+});
+const newProduct = fields.extend({ name: z.string().trim().min(2), description: z.string(), image: z.string().url() });
+
+router.get('/dashboard', async (req, res) => {
+  const [totalOrders, totalProducts, totalCustomers, sales] = await Promise.all([
+    prisma.order.count(),
+    prisma.product.count(),
+    prisma.user.count({ where: { role: 'CUSTOMER' } }),
+    prisma.order.aggregate({ where: { status: 'DELIVERED' }, _sum: { total: true } }),
+  ]);
+  res.json({ totalOrders, totalProducts, totalCustomers, totalSales: sales._sum.total || 0 });
+});
+
+router.get('/products', async (req, res) => {
+  res.json(await prisma.product.findMany({ include: { inventory: true }, orderBy: { createdAt: 'desc' } }));
+});
+
+router.post('/products', async (req, res) => {
+  const parsed = newProduct.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid product data' });
+  const { stock, image, ...data } = parsed.data;
+  const slug = `${data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`;
+  await prisma.product.create({
+    data: { ...data, slug, images: { create: { url: image, isPrimary: true } }, inventory: { create: { quantity: stock } } },
+  });
+  res.status(201).json({ message: 'Created' });
+});
+
+router.patch('/products/:id', async (req, res) => {
+  const parsed = fields.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid product data' });
+  const { stock, ...data } = parsed.data;
+  const id = String(req.params.id);
+  const old = await prisma.product.findUnique({ where: { id } });
+  if (!old) return res.status(404).json({ error: 'Not found' });
+  await prisma.product.update({ where: { id }, data });
+  if (old.price !== data.price) await prisma.productVariant.updateMany({ where: { productId: id }, data: { price: data.price } });
+  await prisma.inventory.upsert({ where: { productId: id }, update: { quantity: stock }, create: { productId: id, quantity: stock } });
+  res.json({ message: 'Updated' });
+});
+
+router.get('/orders', async (req, res) => {
+  res.json(await prisma.order.findMany({ include: { items: true }, orderBy: { createdAt: 'desc' } }));
+});
+
+router.patch('/orders/:id', async (req, res) => {
+  const parsed = status.safeParse(req.body.status);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid status' });
+  const id = String(req.params.id);
+  await prisma.$transaction(async (tx) => {
+    const changed = await tx.order.updateMany({ where: { id, status: { not: 'CANCELLED' } }, data: { status: parsed.data } });
+    if (changed.count === 0 || parsed.data !== 'CANCELLED') return;
+    const used = await tx.giftCardTransaction.findMany({ where: { orderId: id, type: 'REDEEM' } });
+    for (const u of used) {
+      await tx.giftCard.update({ where: { id: u.giftCardId }, data: { balance: { increment: -u.amount } } });
+      await tx.giftCardTransaction.create({ data: { giftCardId: u.giftCardId, orderId: id, amount: -u.amount, type: 'REFUND' } });
+    }
+    const items = await tx.orderItem.findMany({ where: { orderId: id } });
+    for (const i of items) {
+      await tx.inventory.updateMany({ where: { productId: i.productId }, data: { quantity: { increment: i.quantity } } });
+    }
+  });
+  res.json({ message: 'Updated' });
+});
+
+router.get('/reviews', async (req, res) => {
+  res.json(await prisma.review.findMany({ where: { isApproved: false }, include: { product: { select: { name: true } } } }));
+});
+
+router.patch('/reviews/:id', async (req, res) => {
+  const review = await prisma.review.update({ where: { id: String(req.params.id) }, data: { isApproved: true } });
+  const stats = await prisma.review.aggregate({ where: { productId: review.productId, isApproved: true }, _avg: { rating: true }, _count: true });
+  await prisma.product.update({ where: { id: review.productId }, data: { ratingAvg: stats._avg.rating || 0, ratingCount: stats._count } });
+  res.json({ message: 'Approved' });
+});
+
+router.get('/giftcards', async (req, res) => {
+  res.json(await prisma.giftCard.findMany({ orderBy: { createdAt: 'desc' } }));
+});
+
+router.post('/giftcards', async (req, res) => {
+  const parsed = z.object({ amount: z.number().int().positive(), message: z.string().max(200) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid data' });
+  const { amount, message } = parsed.data;
+  const code = `GC-${randomBytes(6).toString('hex').toUpperCase()}`;
+  await prisma.giftCard.create({ data: { code, initialAmount: amount, balance: amount, message } });
+  res.status(201).json({ code });
+});
+
+export default router;

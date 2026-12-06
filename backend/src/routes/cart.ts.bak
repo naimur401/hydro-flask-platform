@@ -1,0 +1,57 @@
+﻿import { Router } from 'express';
+import { prisma } from '../prisma';
+
+const router = Router();
+
+// Get Cart (Guest or User)
+router.get('/:sessionId', async (req, res) => {
+  try {
+    const cart = await prisma.cart.findUnique({
+      where: { sessionId: req.params.sessionId },
+      include: {
+        items: {
+          include: {
+            product: { include: { images: true } },
+            variant: true,
+          }
+        }
+      }
+    });
+    res.json(cart || { items: [] });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Add to Cart
+router.post('/', async (req, res) => {
+  try {
+    const { sessionId, productId, variantId, quantity } = req.body;
+
+    let cart = await prisma.cart.findUnique({ where: { sessionId } });
+    if (!cart) {
+      cart = await prisma.cart.create({ data: { sessionId } });
+    }
+
+    const existingItem = await prisma.cartItem.findFirst({
+      where: { cartId: cart.id, productId, variantId: variantId || null }
+    });
+
+    if (existingItem) {
+      await prisma.cartItem.update({
+        where: { id: existingItem.id },
+        data: { quantity: existingItem.quantity + quantity }
+      });
+    } else {
+      await prisma.cartItem.create({
+        data: { cartId: cart.id, productId, variantId: variantId || null, quantity }
+      });
+    }
+
+    res.json({ message: 'Added to cart' });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+export default router;

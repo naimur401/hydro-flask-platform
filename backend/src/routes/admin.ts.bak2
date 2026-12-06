@@ -1,0 +1,44 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { prisma } from '../prisma';
+
+const router = Router();
+const status = z.enum(['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'RETURNED', 'REFUNDED']);
+
+router.get('/dashboard', async (req, res) => {
+  const [totalOrders, totalProducts, totalCustomers, sales] = await Promise.all([
+    prisma.order.count(),
+    prisma.product.count(),
+    prisma.user.count({ where: { role: 'CUSTOMER' } }),
+    prisma.order.aggregate({ where: { status: 'DELIVERED' }, _sum: { total: true } }),
+  ]);
+  res.json({ totalOrders, totalProducts, totalCustomers, totalSales: sales._sum.total || 0 });
+});
+
+router.get('/products', async (req, res) => {
+  res.json(await prisma.product.findMany({ orderBy: { createdAt: 'desc' } }));
+});
+
+router.get('/orders', async (req, res) => {
+  res.json(await prisma.order.findMany({ include: { items: true }, orderBy: { createdAt: 'desc' } }));
+});
+
+router.patch('/orders/:id', async (req, res) => {
+  const parsed = status.safeParse(req.body.status);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid status' });
+  await prisma.order.updateMany({ where: { id: req.params.id }, data: { status: parsed.data } });
+  res.json({ message: 'Updated' });
+});
+
+router.get('/reviews', async (req, res) => {
+  res.json(await prisma.review.findMany({ where: { isApproved: false }, include: { product: { select: { name: true } } } }));
+});
+
+router.patch('/reviews/:id', async (req, res) => {
+  const review = await prisma.review.update({ where: { id: req.params.id }, data: { isApproved: true } });
+  const stats = await prisma.review.aggregate({ where: { productId: review.productId, isApproved: true }, _avg: { rating: true }, _count: true });
+  await prisma.product.update({ where: { id: review.productId }, data: { ratingAvg: stats._avg.rating || 0, ratingCount: stats._count } });
+  res.json({ message: 'Approved' });
+});
+
+export default router;

@@ -1,0 +1,36 @@
+﻿import { Router } from 'express';
+import { prisma } from '../prisma';
+
+const router = Router();
+
+// SRS 19.1: Dashboard Stats
+router.get('/dashboard', async (req, res) => {
+  try {
+    const totalOrders = await prisma.order.count();
+    const totalProducts = await prisma.product.count();
+    const totalCustomers = await prisma.user.count({ where: { role: 'CUSTOMER' } });
+    
+    // Calculate total sales (demo)
+    const orders = await prisma.order.findMany({ where: { status: 'DELIVERED' } });
+    const totalSales = orders.reduce((acc, order) => acc + order.total, 0);
+
+    res.json({ totalOrders, totalProducts, totalCustomers, totalSales });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// SRS 19.2: Product Management (List all)
+router.get('/products', async (req, res) => {
+  try {
+    const products = await prisma.product.findMany({
+      include: { inventory: true },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json(products);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+export default router;
