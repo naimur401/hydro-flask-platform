@@ -14,7 +14,7 @@ const pages: Record<string, { title: string; intro: string; sections: [string, s
   },
   shipping: {
     title: "Shipping & Returns",
-    intro: "Free standard shipping is available on qualifying orders over $50.",
+    intro: "Free standard shipping is available on qualifying orders of $49 or more.",
     sections: [
       ["Returns", "Unused products in their original packaging may be returned within 30 days of delivery."],
       ["Order changes", "Contact us promptly if you need to change or cancel an order before it ships."],

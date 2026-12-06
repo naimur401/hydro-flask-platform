@@ -41,7 +41,7 @@ type CartResponse = {
   items: CartItem[];
 };
 
-const FREE_SHIPPING_THRESHOLD = 5000;
+const FREE_SHIPPING_THRESHOLD = 4900;
 const SHIPPING_FEE = 500;
 
 function formatPrice(cents: number) {
@@ -110,9 +110,9 @@ export default function CartPage() {
 
   const items = cart?.items || [];
   const subtotal = items.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0);
-  const shipping = subtotal > FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
-  const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD + 1 - subtotal);
-  const freeShippingProgress = Math.min(100, (subtotal / (FREE_SHIPPING_THRESHOLD + 1)) * 100);
+  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+  const amountToFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+  const freeShippingProgress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100);
 
   return (
     <main className="min-h-[55vh] bg-white">

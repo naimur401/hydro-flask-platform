@@ -17,7 +17,7 @@ type HomeProduct = {
 
 export default function Home() {
   const [arrivalOffset, setArrivalOffset] = useState(0);
-  const { data: products, isLoading } = useQuery<HomeProduct[]>({
+  const { data: products, isLoading, isError } = useQuery<HomeProduct[]>({
     queryKey: ["products"],
     queryFn: async () => {
       const { data } = await api.get("/products");
@@ -26,44 +26,13 @@ export default function Home() {
     retry: 1,
   });
 
-  const fallbackProducts: HomeProduct[] = [
-    {
-      id: "fallback-wide-mouth",
-      name: "Wide Mouth 32 oz",
-      slug: "wide-mouth-32-oz",
-      price: 4495,
-      compareAtPrice: 5495,
-      isFeatured: true,
-      images: [{ url: "https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=900&q=85" }],
-    },
-    {
-      id: "fallback-standard-mouth",
-      name: "Standard Mouth 21 oz",
-      slug: "standard-mouth-21-oz",
-      price: 3295,
-      compareAtPrice: null,
-      isFeatured: true,
-      images: [{ url: "https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=900&q=85&sat=-100" }],
-    },
-    {
-      id: "fallback-tumbler",
-      name: "Coffee Tumbler 12 oz",
-      slug: "coffee-tumbler-12-oz",
-      price: 2795,
-      compareAtPrice: null,
-      isFeatured: true,
-      images: [{ url: "https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=900&q=85" }],
-    },
-  ];
-  const displayedProducts = products?.length ? products : fallbackProducts;
-
   const categories = [
     { title: "Hydration", image: "https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=700&q=85", href: "/shop/bottles" },
     { title: "Coffee & Tea", image: "https://images.unsplash.com/photo-1577937927133-66ef06acdf18?auto=format&fit=crop&w=700&q=85", href: "/shop/coffee-tea" },
     { title: "Insulated Food Jars", image: "https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?auto=format&fit=crop&w=700&q=85", href: "/shop/food-jars" },
     { title: "Beer, Wine & Spirits", image: "https://images.unsplash.com/photo-1589802829985-817e51171b92?auto=format&fit=crop&w=700&q=85", href: "/shop/drinkware" },
   ];
-  const featuredProducts = displayedProducts.filter((product) => product.isFeatured);
+  const featuredProducts = (products || []).filter((product) => product.isFeatured);
   const featuredDeal = featuredProducts.find((product) => product.compareAtPrice !== null && product.compareAtPrice > product.price);
   const dealCompareAtPrice = featuredDeal?.compareAtPrice ?? featuredDeal?.price ?? 0;
   const dealPercent = featuredDeal && dealCompareAtPrice > featuredDeal.price
@@ -104,7 +73,7 @@ export default function Home() {
               </Link>
             ) : (
               <div className="flex h-full min-h-[260px] items-center justify-center text-lg font-bold text-[#552d38]">
-                Explore featured gear
+                {isError ? "Featured gear could not be loaded." : "Explore featured gear"}
               </div>
             )}
           </div>
@@ -162,6 +131,10 @@ export default function Home() {
         </div>
         {isLoading ? (
           <p className="py-12 text-center">Loading...</p>
+        ) : isError ? (
+          <p role="alert" className="py-12 text-center text-sm text-red-700">Could not load products. Please try again.</p>
+        ) : visibleFeatured.length === 0 ? (
+          <p className="py-12 text-center text-sm text-gray-600">No featured products are available right now.</p>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {visibleFeatured.map((product) => (

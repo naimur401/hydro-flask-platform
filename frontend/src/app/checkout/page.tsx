@@ -196,8 +196,8 @@ export default function CheckoutPage() {
                 ))}
               </div>
               <div className="mt-6 border-t border-gray-200 pt-5 text-sm">
-                <p className="flex justify-between"><span>Shipping</span><span>{subtotal > 5000 ? "Free" : "$5.00"}</span></p>
-                <p className="mt-3 flex justify-between text-lg font-black"><span>Total</span><span>${((subtotal + (subtotal > 5000 ? 0 : 500)) / 100).toFixed(2)}</span></p>
+                <p className="flex justify-between"><span>Shipping</span><span>{subtotal >= 4900 ? "Free" : "$5.00"}</span></p>
+                <p className="mt-3 flex justify-between text-lg font-black"><span>Total</span><span>${((subtotal + (subtotal >= 4900 ? 0 : 500)) / 100).toFixed(2)}</span></p>
               </div>
               <p className="mt-5 text-xs leading-relaxed text-gray-500">Demo checkout: the selected method is recorded as pending; no payment is processed. Free shipping on orders over $49.</p>
             </aside>

@@ -10,13 +10,18 @@ async function main() {
   console.log('🌱 Seeding database...');
 
   // ---------- 1. USERS ----------
-  const passwordHash = await bcrypt.hash('password123', 10);
+  const isProduction = process.env.NODE_ENV === 'production';
+  const seedAdminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (isProduction && (!seedAdminPassword || seedAdminPassword.length < 16)) {
+    throw new Error('Set SEED_ADMIN_PASSWORD to a unique value with at least 16 characters before production seeding.');
+  }
+  const passwordHash = await bcrypt.hash(seedAdminPassword || 'password123', 10);
 
   const admin = await prisma.user.upsert({
-    where: { email: 'admin@hydrocommerce.com' },
+    where: { email: process.env.SEED_ADMIN_EMAIL || 'admin@hydrocommerce.com' },
     update: {},
     create: {
-      email: 'admin@hydrocommerce.com',
+      email: process.env.SEED_ADMIN_EMAIL || 'admin@hydrocommerce.com',
       passwordHash,
       firstName: 'Admin',
       lastName: 'User',
@@ -25,7 +30,7 @@ async function main() {
     },
   });
 
-  const customer = await prisma.user.upsert({
+  const customer = isProduction ? null : await prisma.user.upsert({
     where: { email: 'customer@example.com' },
     update: {},
     create: {
@@ -280,22 +285,26 @@ async function main() {
       },
     });
 
-    // Inventory for each variant
-    await prisma.inventory.deleteMany({
-      where: { productId: product.id },
+    // Keep stock levels intact when the seed is rerun.
+    const productInventory = await prisma.inventory.findFirst({
+      where: { productId: product.id, variantId: null },
     });
-    await prisma.inventory.create({
-      data: {
-        productId: product.id,
-        quantity: p.variants.reduce((total, variant) => total + 50, 0),
-        lowStock: 5,
-      },
-    });
+    if (!productInventory) {
+      await prisma.inventory.create({
+        data: {
+          productId: product.id,
+          quantity: p.variants.reduce((total) => total + 50, 0),
+          lowStock: 5,
+        },
+      });
+    }
     for (const v of p.variants) {
       const variant = await prisma.productVariant.findUnique({ where: { sku: v.sku } });
       if (variant) {
-        await prisma.inventory.create({
-          data: {
+        await prisma.inventory.upsert({
+          where: { variantId: variant.id },
+          update: {},
+          create: {
             productId: product.id,
             variantId: variant.id,
             quantity: 50,
@@ -356,7 +365,7 @@ async function main() {
 
   // ---------- 6. REVIEWS ----------
   const firstProduct = await prisma.product.findUnique({ where: { slug: 'wide-mouth-32-oz' } });
-  if (firstProduct) {
+  if (firstProduct && customer) {
     await prisma.review.upsert({
       where: { productId_userId: { productId: firstProduct.id, userId: customer.id } },
       update: {},
@@ -384,7 +393,7 @@ async function main() {
     update: {},
     create: {
       id: '00000000-0000-0000-0000-000000000001',
-      title: 'Free Shipping on Orders Over $50',
+      title: 'Free Shipping on Orders $49+',
       subtitle: 'Limited time offer',
       placement: 'announcement',
       isActive: true,
@@ -423,8 +432,12 @@ async function main() {
   }
 
   console.log('✅ Seed complete!');
-  console.log('👤 Admin: admin@hydrocommerce.com / password123');
-  console.log('👤 Customer: customer@example.com / password123');
+  if (!isProduction) {
+    console.log('👤 Admin: admin@hydrocommerce.com / password123');
+    console.log('👤 Customer: customer@example.com / password123');
+  } else {
+    console.log(`👤 Admin: ${process.env.SEED_ADMIN_EMAIL || 'admin@hydrocommerce.com'}`);
+  }
 }
 
 main()

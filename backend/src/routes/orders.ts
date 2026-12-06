@@ -81,7 +81,7 @@ router.post('/', async (req, res) => {
     couponId = c.id;
   }
 
-  const shippingFee = subtotal > 5000 ? 0 : 500;
+  const shippingFee = subtotal >= 4900 ? 0 : 500;
   let total = subtotal - discount + shippingFee;
   let giftCardId: string | null = null;
   let giftUsed = 0;

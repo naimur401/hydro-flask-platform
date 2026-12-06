@@ -6,6 +6,11 @@ import { prisma } from '../prisma';
 
 const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET!;
+const productionCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' as const : 'lax' as const,
+};
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -42,8 +47,7 @@ router.post('/login', async (req, res) => {
     const token = jwt.sign({ userId: user.id, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
 
     res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      ...productionCookieOptions,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
@@ -69,7 +73,7 @@ router.get('/me', async (req, res) => {
 });
 
 router.post('/logout', (req, res) => {
-  res.clearCookie('token');
+  res.clearCookie('token', productionCookieOptions);
   res.json({ message: 'Logged out' });
 });
 
