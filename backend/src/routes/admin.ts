@@ -183,6 +183,18 @@ router.patch('/orders/:id/shipment', async (req, res) => {
   res.json(shipment);
 });
 
+router.patch('/orders/:id/payment', async (req, res) => {
+  const parsed = z.object({ status: z.enum(['PENDING', 'PAID']) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid payment status' });
+
+  const updated = await prisma.payment.updateMany({
+    where: { orderId: String(req.params.id), provider: 'cash_on_delivery' },
+    data: { status: parsed.data.status },
+  });
+  if (updated.count === 0) return res.status(404).json({ error: 'Cash-on-delivery payment not found' });
+  res.json({ message: 'Payment updated' });
+});
+
 router.patch('/orders/:id', async (req, res) => {
   const parsed = status.safeParse(req.body.status);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid status' });

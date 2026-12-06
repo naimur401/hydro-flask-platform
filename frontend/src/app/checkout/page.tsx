@@ -19,11 +19,7 @@ type CheckoutCartItem = {
 
 type CheckoutCart = { items: CheckoutCartItem[] };
 const paymentMethods = [
-  { value: "credit_card", label: "Credit or debit card" },
-  { value: "paypal", label: "PayPal" },
-  { value: "shop_pay", label: "Shop Pay" },
-  { value: "apple_pay", label: "Apple Pay" },
-  { value: "google_pay", label: "Google Pay" },
+  { value: "cash_on_delivery", label: "Cash on delivery" },
 ] as const;
 type OrderConfirmation = {
   orderNumber: string;
@@ -47,7 +43,7 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [orderResult, setOrderResult] = useState<OrderConfirmation | null>(null);
   const [addressId, setAddressId] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<(typeof paymentMethods)[number]["value"]>("credit_card");
+  const [paymentMethod, setPaymentMethod] = useState<(typeof paymentMethods)[number]["value"]>("cash_on_delivery");
   const [shippingFields, setShippingFields] = useState({ name: "", address: "", city: "", state: "", postalCode: "", country: "" });
   const { data: cart } = useQuery<CheckoutCart>({
     queryKey: ["checkout-cart"],
@@ -84,7 +80,7 @@ export default function CheckoutPage() {
       client.invalidateQueries({ queryKey: ["cart"] });
       client.invalidateQueries({ queryKey: ["orders"] });
       setOrderResult(res.data);
-      setMessage("Demo order placed. No payment was taken.");
+      setMessage("Order placed. Pay the delivery person when your order arrives.");
     } catch (error) {
       if (axios.isAxiosError<{ error?: string }>(error)) {
         setMessage(error.response?.data?.error || `Order failed (${error.response?.status || "no response"})`);
@@ -105,13 +101,13 @@ export default function CheckoutPage() {
       {orderResult ? (
         <div className="mx-auto max-w-xl px-5 py-20 text-center">
           <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-black text-2xl text-white">✓</div>
-          <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em]">Demo order received</p>
+          <p className="mt-6 text-xs font-bold uppercase tracking-[0.18em]">Order received</p>
           <h1 className="mt-3 text-4xl font-black">Thank you for your order.</h1>
           <p className="mt-4 text-sm text-gray-600">{message}</p>
           <div className="mt-8 border-y border-gray-300 py-5">
             <p className="text-xs text-gray-500">Order number</p>
             <p className="mt-1 text-lg font-bold">{orderResult.orderNumber}</p>
-            <p className="mt-4 text-xs text-gray-500">Demo payment method</p>
+            <p className="mt-4 text-xs text-gray-500">Payment method</p>
             <p className="mt-1 text-sm font-bold">{paymentMethods.find((method) => method.value === orderResult.paymentMethod)?.label || orderResult.paymentMethod}</p>
           </div>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
@@ -153,7 +149,7 @@ export default function CheckoutPage() {
               </section>
               <section className="mt-10 border-t border-gray-200 pt-8">
                 <h2 className="text-xl font-black">Payment</h2>
-                <p className="mt-2 text-sm text-gray-600">Choose a demo payment method. No payment details are collected and no charge is made.</p>
+                <p className="mt-2 text-sm text-gray-600">Pay cash to the delivery person when your order arrives. No online payment or gateway fee.</p>
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
                   {paymentMethods.map((method) => (
                     <label key={method.value} className={`flex cursor-pointer items-center gap-3 border p-4 text-sm font-bold ${paymentMethod === method.value ? "border-black" : "border-gray-300"}`}>
@@ -166,7 +162,7 @@ export default function CheckoutPage() {
                         required
                       />
                       {method.label}
-                      <span className="ml-auto text-[10px] font-normal uppercase tracking-wide text-gray-500">Demo</span>
+                      <span className="ml-auto text-[10px] font-normal uppercase tracking-wide text-gray-500">Pay on delivery</span>
                     </label>
                   ))}
                 </div>
@@ -199,7 +195,7 @@ export default function CheckoutPage() {
                 <p className="flex justify-between"><span>Shipping</span><span>{subtotal >= 4900 ? "Free" : "$5.00"}</span></p>
                 <p className="mt-3 flex justify-between text-lg font-black"><span>Total</span><span>${((subtotal + (subtotal >= 4900 ? 0 : 500)) / 100).toFixed(2)}</span></p>
               </div>
-              <p className="mt-5 text-xs leading-relaxed text-gray-500">Demo checkout: the selected method is recorded as pending; no payment is processed. Free shipping on orders over $49.</p>
+              <p className="mt-5 text-xs leading-relaxed text-gray-500">Payment is collected on delivery. Courier or cash-on-delivery charges may apply. Free shipping on orders over $49.</p>
             </aside>
           </div>
         </div>

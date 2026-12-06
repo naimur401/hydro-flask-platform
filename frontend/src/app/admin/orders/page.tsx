@@ -54,6 +54,14 @@ export default function AdminOrders() {
       setShipmentNotice(message || "Could not save shipment details.");
     },
   });
+  const updatePayment = useMutation({
+    mutationFn: (id: string) => api.patch(`/admin/orders/${id}/payment`, { status: "PAID" }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["adminOrders"] }),
+    onError: (error) => {
+      const message = axios.isAxiosError<{ error?: string }>(error) ? error.response?.data?.error : undefined;
+      setShipmentNotice(message || "Could not update payment status.");
+    },
+  });
 
   if (isLoading) return <p className="p-12">Loading...</p>;
   if (isError) return <p className="p-12">Admin login required.</p>;
@@ -68,6 +76,16 @@ export default function AdminOrders() {
           <p className="font-bold">{o.orderNumber} - ${(o.total / 100).toFixed(2)}</p>
           <p className="text-sm text-gray-500">{o.guestEmail} | {o.notes}</p>
           <p className="mt-2 text-sm">Payment: {o.payment ? `${o.payment.status} · ${o.payment.provider.replaceAll("_", " ")}` : "Not recorded"}</p>
+          {o.payment?.provider === "cash_on_delivery" && o.payment.status === "PENDING" && (
+            <button
+              type="button"
+              disabled={updatePayment.isPending}
+              onClick={() => updatePayment.mutate(o.id)}
+              className="mt-2 rounded border border-black px-3 py-2 text-xs font-bold disabled:opacity-60"
+            >
+              {updatePayment.isPending ? "Updating..." : "Mark cash collected"}
+            </button>
+          )}
           {o.items.map((i) => <p key={i.id}>{i.quantity} x {i.name}</p>)}
           <select value={o.status} onChange={(e) => update.mutate({ id: o.id, status: e.target.value })} className="mt-2 rounded border p-2">
             {statuses.map((s) => <option key={s}>{s}</option>)}

@@ -14,7 +14,7 @@ const schema = z.object({
   postalCode: z.string().min(1),
   country: z.string().optional(),
   addressId: z.union([z.string().uuid(), z.literal('')]).optional(),
-  paymentMethod: z.enum(['credit_card', 'paypal', 'shop_pay', 'apple_pay', 'google_pay']),
+  paymentMethod: z.literal('cash_on_delivery'),
   coupon: z.string().optional(), giftCard: z.string().optional(),
 });
 
