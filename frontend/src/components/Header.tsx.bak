@@ -1,0 +1,184 @@
+"use client";
+
+import Link from "next/link";
+import { ShoppingBag, User, Search } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { useState } from "react";
+
+export default function Header() {
+  const [showMegaMenu, setShowMegaMenu] = useState(false);
+
+  const { data: cart } = useQuery({
+    queryKey: ["cart"],
+    queryFn: async () => {
+      const sessionId = localStorage.getItem("cart_session");
+      if (!sessionId) return { items: [] };
+      const { data } = await api.get(`/cart/${sessionId}`);
+      return data;
+    },
+    enabled: typeof window !== "undefined",
+  });
+
+  const cartItemCount = cart?.items?.reduce((acc: number, item: any) => acc + item.quantity, 0) || 0;
+
+  return (
+    <header className="sticky top-0 z-50 bg-white border-b border-gray-200">
+      
+      {/* Top Bar */}
+      <div className="hidden md:flex justify-end items-center px-6 py-2 text-xs font-medium text-gray-600 bg-white gap-6">
+        <Link href="/rewards" className="hover:text-black">Rewards</Link>
+        <Link href="/contact" className="hover:text-black">Contact Us</Link>
+        <Link href="/gift-cards" className="hover:text-black">Gift Cards</Link>
+        <div className="flex items-center gap-1 ml-2">
+          <img src="https://flagcdn.com/w20/us.png" alt="USA" className="w-4 h-3" />
+          <span>USA | EN</span>
+        </div>
+      </div>
+
+      {/* Main Navbar */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-20">
+          
+          <div className="flex-shrink-0 flex items-center">
+            <Link href="/" className="text-2xl font-black tracking-tighter flex items-center gap-2">
+              <span className="text-3xl">🖐️</span> Hydro Flask
+            </Link>
+          </div>
+
+          <nav className="hidden md:flex space-x-8 items-center h-full">
+            {/* Drinkware Link with Mega Menu */}
+            <div 
+              className="h-full flex items-center cursor-pointer border-b-2 border-transparent hover:border-black transition-colors"
+              onMouseEnter={() => setShowMegaMenu(true)}
+              onMouseLeave={() => setShowMegaMenu(false)}
+            >
+              <span className="font-semibold text-sm flex items-center gap-1">Drinkware <span className="text-[10px]">▼</span></span>
+            </div>
+            
+            <Link href="/collections" className="h-full flex items-center font-semibold text-sm hover:border-b-2 hover:border-black transition-colors">Collections <span className="text-[10px] ml-1">▼</span></Link>
+            <Link href="/coolers" className="h-full flex items-center font-semibold text-sm hover:border-b-2 hover:border-black transition-colors">Coolers & Lunch <span className="text-[10px] ml-1">▼</span></Link>
+            <Link href="/customize" className="h-full flex items-center font-semibold text-sm hover:border-b-2 hover:border-black transition-colors">Customize <span className="text-[10px] ml-1">▼</span></Link>
+            <Link href="/explore" className="h-full flex items-center font-semibold text-sm hover:border-b-2 hover:border-black transition-colors">Explore <span className="text-[10px] ml-1">▼</span></Link>
+          </nav>
+
+          <div className="flex items-center space-x-5">
+            <button className="text-gray-600 hover:text-black"><Search size={22} strokeWidth={1.5} /></button>
+            <Link href="/shop" className="text-sm font-semibold">Shop</Link><Link href="/account" className="text-gray-600 hover:text-black"><User size={22} strokeWidth={1.5} /></Link>
+            <Link href="/cart" className="relative text-gray-600 hover:text-black">
+              <ShoppingBag size={22} strokeWidth={1.5} />
+              <span className="absolute -top-1.5 -right-1.5 bg-black text-white text-[10px] font-bold h-4 w-4 rounded-full flex items-center justify-center">
+                {cartItemCount}
+              </span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* EXACT MEGA MENU (Based on Screenshot) */}
+      {showMegaMenu && (
+        <div 
+          className="absolute top-full left-0 w-full bg-white border-t border-gray-100 shadow-xl pb-12"
+          onMouseEnter={() => setShowMegaMenu(true)}
+          onMouseLeave={() => setShowMegaMenu(false)}
+        >
+          <div className="max-w-7xl mx-auto px-6 pt-8 grid grid-cols-5 gap-8">
+            
+            {/* Column 1: Featured */}
+            <div>
+              <h3 className="font-bold text-xs uppercase tracking-widest text-gray-400 mb-4">Featured</h3>
+              <ul className="space-y-3 text-sm font-semibold text-gray-800">
+                <li><Link href="#" className="hover:text-gray-500">Shop All Bottles & Drinkware</Link></li>
+                <li><Link href="#" className="hover:text-gray-500 text-red-600">12 Days of Deals</Link></li>
+                <li><Link href="#" className="hover:text-gray-500">Holiday Gift Guide</Link></li>
+                <li><Link href="#" className="hover:text-gray-500">New Arrivals</Link></li>
+                <li><Link href="#" className="hover:text-gray-500">Limited Edition</Link></li>
+                <li><Link href="#" className="hover:text-gray-500">Bestsellers</Link></li>
+                <li><Link href="#" className="hover:text-gray-500">Trending</Link></li>
+                <li><Link href="#" className="hover:text-gray-500 text-red-600">Sale</Link></li>
+              </ul>
+            </div>
+
+            {/* Column 2: Shop by Category */}
+            <div>
+              <h3 className="font-bold text-xs uppercase tracking-widest text-gray-400 mb-4">Shop By Category</h3>
+              <ul className="space-y-3 text-sm text-gray-600">
+                <li><Link href="#" className="hover:text-black hover:underline">Bottles</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Kids Drinkware</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Micro Hydro</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Cups & Tumblers</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Coffee & Tea</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Lightweight</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Beer, Wine & Spirits</Link></li>
+              </ul>
+            </div>
+
+            {/* Column 3: Popular Sizes */}
+            <div>
+              <h3 className="font-bold text-xs uppercase tracking-widest text-gray-400 mb-4">Popular Sizes</h3>
+              <ul className="space-y-3 text-sm text-gray-600">
+                <li><Link href="#" className="hover:text-black hover:underline">32 oz</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">24 oz</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">40 oz</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">20 oz</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">64 oz</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Mini Sizes</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">200mL / 6.7 oz</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">300mL / 10 oz</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">400mL / 13.5 oz</Link></li>
+              </ul>
+            </div>
+
+            {/* Column 4: Shop by Color */}
+            <div>
+              <h3 className="font-bold text-xs uppercase tracking-widest text-gray-400 mb-4">Shop By Color</h3>
+              <ul className="space-y-3 text-sm text-gray-600">
+                {[
+                  { name: 'Purple', bg: 'bg-[#5e438f]' },
+                  { name: 'Red', bg: 'bg-[#8c2d38]' },
+                  { name: 'Pink', bg: 'bg-[#f48b9d]' },
+                  { name: 'Orange', bg: 'bg-[#d97a55]' },
+                  { name: 'Yellow', bg: 'bg-[#fce784]' },
+                  { name: 'Green', bg: 'bg-[#4c5734]' },
+                  { name: 'Blue', bg: 'bg-[#2f5585]' },
+                  { name: 'Black', bg: 'bg-black' },
+                  { name: 'White', bg: 'bg-white border border-gray-300' },
+                  { name: 'Gray', bg: 'bg-[#7d8486]' },
+                  { name: 'Neutral', bg: 'bg-[#615b4c]' },
+                ].map((color, i) => (
+                  <li key={i} className="flex items-center gap-3 cursor-pointer hover:text-black">
+                    <span className={`w-4 h-4 rounded-full inline-block ${color.bg}`}></span> {color.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Column 5: Shop Accessories + Image */}
+            <div>
+              <h3 className="font-bold text-xs uppercase tracking-widest text-gray-400 mb-4">Shop Accessories</h3>
+              <ul className="space-y-3 text-sm text-gray-600 mb-8">
+                <li><Link href="#" className="hover:text-black hover:underline">Caps & Lids</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Bottle Boots</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Cleaning</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Bottle Slings</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Apparel</Link></li>
+                <li><Link href="#" className="hover:text-black hover:underline">Shop All Accessories</Link></li>
+              </ul>
+
+              {/* Promo Image Card */}
+              <div className="relative rounded-lg overflow-hidden h-48 group cursor-pointer">
+                <img src="https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=600" alt="Promo" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent flex flex-col justify-end p-4">
+                  <h4 className="text-white font-bold text-lg leading-tight mb-1">Find your bottle</h4>
+                  <p className="text-white text-xs mb-3">The ideal sip awaits.</p>
+                  <span className="text-white text-xs font-bold underline uppercase tracking-wider">Take The Quiz</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}

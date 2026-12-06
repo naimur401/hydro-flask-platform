@@ -1,0 +1,68 @@
+﻿"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import { Trash2 } from "lucide-react";
+import Link from "next/link";
+
+export default function CartPage() {
+  const { data: cart, isLoading } = useQuery({
+    queryKey: ["cart"],
+    queryFn: async () => {
+      const sessionId = localStorage.getItem("cart_session");
+      if (!sessionId) return { items: [] };
+      const { data } = await api.get(`/cart/${sessionId}`);
+      return data;
+    },
+  });
+
+  if (isLoading) return <div style={{ padding: '50px', textAlign: 'center' }}>Loading cart...</div>;
+
+  const items = cart?.items || [];
+  const subtotal = items.reduce((acc: number, item: any) => acc + (item.product.price * item.quantity), 0);
+
+  return (
+    <div style={{ maxWidth: '800px', margin: '0 auto', padding: '40px 20px' }}>
+      <h1 style={{ fontSize: '32px', fontWeight: 'bold', marginBottom: '30px' }}>Shopping Cart</h1>
+      
+      {items.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '50px', backgroundColor: '#f9fafb', borderRadius: '12px' }}>
+          <p style={{ marginBottom: '20px', color: '#6b7280' }}>Your cart is empty.</p>
+          <Link href="/" style={{ padding: '12px 24px', backgroundColor: 'black', color: 'white', textDecoration: 'none', borderRadius: '6px', fontWeight: 'bold' }}>Continue Shopping</Link>
+        </div>
+      ) : (
+        <div>
+          {items.map((item: any) => (
+            <div key={item.id} style={{ display: 'flex', gap: '20px', borderBottom: '1px solid #e5e7eb', padding: '20px 0' }}>
+              <img src={item.product.images[0]?.url} alt={item.product.name} style={{ width: '100px', height: '100px', objectFit: 'cover', borderRadius: '8px' }} />
+              
+              <div style={{ flex: '1' }}>
+                <h3 style={{ fontWeight: 'bold' }}>{item.product.name}</h3>
+                <p style={{ color: '#6b7280', fontSize: '14px' }}>{item.variant ? item.variant.name : 'Standard'}</p>
+                <p style={{ marginTop: '10px', fontWeight: '600' }}>${(item.product.price / 100).toFixed(2)}</p>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                <span>Qty: {item.quantity}</span>
+                <button style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'red' }}>
+                  <Trash2 size={20} />
+                </button>
+              </div>
+            </div>
+          ))}
+
+          <div style={{ marginTop: '30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h2 style={{ fontSize: '24px', fontWeight: 'bold' }}>Subtotal</h2>
+            <h2 style={{ fontSize: '24px', fontWeight: 'bold' }}>${(subtotal / 100).toFixed(2)}</h2>
+          </div>
+          
+          <p style={{ color: '#6b7280', fontSize: '14px', marginTop: '5px', textAlign: 'right' }}>Taxes and shipping calculated at checkout.</p>
+
+          <Link href="/checkout" style={{ display: 'block', textAlign: 'center', width: '100%', marginTop: '20px', padding: '16px', backgroundColor: 'black', color: 'white', border: 'none', borderRadius: '8px', fontSize: '18px', fontWeight: 'bold', textDecoration: 'none' }}>
+            Proceed to Checkout
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
